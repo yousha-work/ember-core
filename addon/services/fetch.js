@@ -704,11 +704,11 @@ export default class FetchService extends Service {
                     return;
                 }
 
-                let response = xhr.response;
-                let isJson = typeof response === 'string' && response.startsWith('{');
-
-                resolve(isJson ? JSON.parse(response) : response);
+                resolve(xhr.response);
             });
+        }).then((response) => {
+            // Parsing in the promise chain turns malformed JSON into a rejection.
+            return typeof response === 'string' && response.trimStart().startsWith('{') ? JSON.parse(response) : response;
         });
     }
 
