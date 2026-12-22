@@ -10,6 +10,7 @@ import { dasherize } from '@ember/string';
 import { pluralize } from 'ember-inflector';
 import { decompress as decompressJson } from 'compress-json';
 import getUserOptions from '../utils/get-user-options';
+import { getStoredToken } from '../utils/is-authenticated';
 import fetchWithEarlyResponse from '../utils/early-response';
 import config from 'ember-get-config';
 
@@ -94,22 +95,8 @@ export default class ApplicationAdapter extends RESTAdapter {
         // by `setOption('testKey', …)` is `<user>:test-key`. Reading `testKey`
         // never matched anything, so this header was never sent.
         const testKey = get(userOptions, `${userId}:test-key`);
-        let isAuthenticated = this.session.isAuthenticated;
-        let { token } = this.session.data.authenticated;
-
-        // If the session data is not yet available, check localStorage
-        if (!isAuthenticated) {
-            const localStorageSession = JSON.parse(window.localStorage.getItem('ember_simple_auth-session'));
-            if (localStorageSession) {
-                const { authenticated } = localStorageSession;
-                if (authenticated) {
-                    token = authenticated.token;
-                }
-
-                // Check isAuthenticated again
-                isAuthenticated = !!token;
-            }
-        }
+        const token = this.session.isAuthenticated ? this.session.data.authenticated.token : getStoredToken();
+        const isAuthenticated = Boolean(token);
 
         headers['Content-Type'] = 'application/json';
 
