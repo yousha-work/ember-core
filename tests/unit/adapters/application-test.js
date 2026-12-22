@@ -72,6 +72,16 @@ module('Unit | Adapter | application', function (hooks) {
             assert.strictEqual(headers['Authorization'], 'Bearer from-storage', 'a page reload still sends credentials');
         });
 
+        test('a corrupt stored session cannot interrupt adapter initialization or a later login', function (assert) {
+            window.localStorage.setItem(SESSION_KEY, '{broken');
+            const adapter = this.buildAdapter();
+            assert.deepEqual(adapter.headers, { 'Content-Type': 'application/json' });
+
+            this.isAuthenticated = true;
+            this.sessionData = { authenticated: { token: 'live' } };
+            assert.strictEqual(adapter.setupHeaders().Authorization, 'Bearer live');
+        });
+
         test('a stored session with no authenticated section is ignored', function (assert) {
             window.localStorage.setItem(SESSION_KEY, JSON.stringify({ somethingElse: true }));
 

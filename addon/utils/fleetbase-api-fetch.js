@@ -1,5 +1,6 @@
 import config from 'ember-get-config';
 import fetchWithEarlyResponse from './early-response';
+import { getStoredToken } from './is-authenticated';
 
 export default async function fleetbaseApiFetch(method, uri, params = {}, fetchOptions = {}) {
     // Prepare base URL
@@ -10,17 +11,7 @@ export default async function fleetbaseApiFetch(method, uri, params = {}, fetchO
         'Content-Type': 'application/json',
     };
 
-    // Check localStorage for the session data
-    const localStorageSession = JSON.parse(window.localStorage.getItem('ember_simple_auth-session'));
-    let token;
-    if (localStorageSession) {
-        const { authenticated } = localStorageSession;
-        if (authenticated) {
-            token = authenticated.token;
-        }
-    }
-
-    // Set Authorization header if token is available
+    const token = getStoredToken();
     if (token) {
         headers['Authorization'] = `Bearer ${token}`;
     }
