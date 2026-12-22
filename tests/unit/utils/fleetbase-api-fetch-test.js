@@ -93,6 +93,17 @@ module('Unit | Utility | fleetbase-api-fetch', function (hooks) {
         assert.notOk(this.calls[0].options.headers['Authorization']);
     });
 
+    test('a corrupt session allows an anonymous request and preserves the HTTP fallback', async function (assert) {
+        window.localStorage.setItem(SESSION_KEY, '{broken');
+        this.respondWith({ ok: false, status: 401 });
+
+        const result = await fleetbaseApiFetch('GET', 'engines', {}, { fallbackResponse: [] });
+
+        assert.deepEqual(result, []);
+        assert.strictEqual(this.calls.length, 1);
+        assert.strictEqual(this.calls[0].options.headers.Authorization, undefined);
+    });
+
     test('it overrides individual fetch options', async function (assert) {
         this.respondWith();
 
