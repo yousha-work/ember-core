@@ -138,6 +138,18 @@ module('Unit | Service | fetch (routing)', function (hooks) {
             assert.deepEqual(await this.service.routing([[1, 2]]), { code: 'Ok' });
         });
 
+        test('a malformed JSON object rejects the routing promise', async function (assert) {
+            this.responseBody = '{"code":';
+
+            await assert.rejects(this.service.routing([[1, 2]]), SyntaxError);
+        });
+
+        test('leading whitespace does not hide a JSON object', async function (assert) {
+            this.responseBody = '  {"code":"Ok"}';
+
+            assert.deepEqual(await this.service.routing([[1, 2]]), { code: 'Ok' });
+        });
+
         test('a non-json body is passed through as-is', async function (assert) {
             this.responseBody = 'not json at all';
 
