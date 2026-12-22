@@ -25,7 +25,7 @@ module('Unit | Utility | load-extensions', function (hooks) {
             if (testContext.fetchRejects) {
                 return Promise.reject(new Error('offline'));
             }
-            return Promise.resolve({ json: () => Promise.resolve(testContext.extensions) });
+            return Promise.resolve({ ok: true, json: () => Promise.resolve(testContext.extensions) });
         };
 
         this.config = this.owner.resolveRegistration('config:environment');
@@ -55,6 +55,26 @@ module('Unit | Utility | load-extensions', function (hooks) {
             this.fetchRejects = true;
 
             await assert.rejects(loadExtensions(), /offline/);
+        });
+
+        test('HTTP errors cannot overwrite the cached list even with a valid array body', async function (assert) {
+            this.config.environment = 'development';
+            await loadExtensions();
+            const cached = window.localStorage.getItem(CACHE_KEY);
+
+            for (const status of [404, 500]) {
+                window.fetch = () => Promise.resolve(new Response('[]', { status }));
+                await assert.rejects(loadExtensions(), new RegExp(`HTTP ${status}`));
+                assert.strictEqual(window.localStorage.getItem(CACHE_KEY), cached);
+            }
+        });
+
+        test('invalid JSON shapes never enter the cache', async function (assert) {
+            for (const invalid of [{ error: 'unavailable' }, [null], [{}], [{ name: ' ' }]]) {
+                this.extensions = invalid;
+                await assert.rejects(loadExtensions(), /Invalid extension list/);
+                assert.strictEqual(window.localStorage.getItem(CACHE_KEY), null);
+            }
         });
 
         test('the result is written to the cache', async function (assert) {
@@ -93,6 +113,18 @@ module('Unit | Utility | load-extensions', function (hooks) {
 
             assert.deepEqual(extensions, [{ name: 'cached' }]);
             assert.deepEqual(this.requested, [], 'nothing was fetched');
+        });
+
+        test('a previously cached error is replaced with a valid empty list', async function (assert) {
+            this.config.environment = 'production';
+            this.config.APP.version = 'v1';
+            window.localStorage.setItem(CACHE_VERSION_KEY, 'v1');
+            window.localStorage.setItem(CACHE_KEY, JSON.stringify({ extensions: { error: 'offline' }, timestamp: Date.now() }));
+            this.extensions = [];
+
+            assert.deepEqual(await loadExtensions(), []);
+            assert.deepEqual(await loadExtensions(), []);
+            assert.strictEqual(this.requested.length, 1, 'only the replacement list was reused');
         });
 
         test('in production an entry from another app version is discarded', async function (assert) {
