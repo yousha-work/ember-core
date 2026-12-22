@@ -9,6 +9,10 @@ const CACHE_VERSION_KEY = 'fleetbase_extensions_version';
 const CACHE_RUNTIME_SIGNATURE_KEY = 'fleetbase_extensions_runtime_signature';
 const CACHE_TTL = 1000 * 60 * 60; // 1 hour
 
+function isExtensionList(value) {
+    return Array.isArray(value) && value.every((entry) => typeof entry?.name === 'string' && entry.name.trim().length > 0);
+}
+
 /**
  * Get cached extensions from localStorage
  *
@@ -111,27 +115,23 @@ export default async function loadExtensions({ runtimeSignature = '' } = {}) {
     if (isProduction) {
         // Try cache first only in production
         const cachedExtensions = getCachedExtensions(runtimeSignature);
-        if (cachedExtensions) {
-            return Promise.resolve(cachedExtensions);
+        if (isExtensionList(cachedExtensions)) {
+            return cachedExtensions;
         }
     }
 
-    // Cache miss - fetch from server
-    return new Promise((resolve, reject) => {
-        const startTime = performance.now();
+    const startTime = performance.now();
+    const response = await fetch('/extensions.json', { cache: 'default' });
+    if (!response.ok) {
+        throw new Error(`Failed to load /extensions.json (HTTP ${response.status})`);
+    }
 
-        return fetch('/extensions.json', {
-            cache: 'default', // Use browser cache if available
-        })
-            .then((resp) => resp.json())
-            .then((extensions) => {
-                const endTime = performance.now();
-                debug(`[loadExtensions] Fetched from server in ${(endTime - startTime).toFixed(2)}ms`);
+    const extensions = await response.json();
+    if (!isExtensionList(extensions)) {
+        throw new Error('Invalid extension list in /extensions.json');
+    }
 
-                // Cache the result
-                setCachedExtensions(extensions, runtimeSignature);
-                resolve(extensions);
-            })
-            .catch(reject);
-    });
+    debug(`[loadExtensions] Fetched from server in ${(performance.now() - startTime).toFixed(2)}ms`);
+    setCachedExtensions(extensions, runtimeSignature);
+    return extensions;
 }
