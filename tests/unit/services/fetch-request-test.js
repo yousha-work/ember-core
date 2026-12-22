@@ -615,6 +615,18 @@ module('Unit | Service | fetch (request shaping)', function (hooks) {
             assert.strictEqual(this.service.getFilenameFromResponse(res), 'my report.csv');
         });
 
+        test('only the filename parameter supplies the name', function (assert) {
+            const filename = (value) => this.service.getFilenameFromResponse(response({ headers: { 'content-disposition': value } }));
+
+            assert.strictEqual(filename('attachment; filename="report.csv"; size=12'), 'report.csv');
+            assert.strictEqual(filename('attachment; size=12; FileName = report.csv  ; x=1'), 'report.csv');
+            assert.strictEqual(filename('attachment; filename="Q1; Q2.csv"; size=12'), 'Q1; Q2.csv');
+            assert.strictEqual(filename('attachment; filename="a\\"b.csv"'), 'a"b.csv');
+            assert.strictEqual(filename('attachment; note="x; filename=wrong.csv"; filename=right.csv'), 'right.csv');
+            assert.strictEqual(filename('attachment; x-filename=other.csv'), null);
+            assert.strictEqual(filename('attachment; filename=""'), null);
+        });
+
         test('without a disposition the default is used', function (assert) {
             assert.strictEqual(this.service.getFilenameFromResponse(response(), 'fallback.csv'), 'fallback.csv');
             assert.strictEqual(this.service.getFilenameFromResponse(response()), null);
