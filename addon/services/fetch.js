@@ -819,21 +819,20 @@ export default class FetchService extends Service {
 
     getFilenameFromResponse(response, defaultFilename = null) {
         const contentDisposition = response.headers.get('content-disposition');
-        let fileName = defaultFilename;
+        if (defaultFilename || !contentDisposition) {
+            return defaultFilename;
+        }
 
-        // A name the caller asked for wins; the header only fills in when there is none.
-        if (contentDisposition && !defaultFilename) {
-            const results = /filename=(.*)/.exec(contentDisposition);
-
-            if (isArray(results) && results.length > 1) {
-                fileName = results[1];
-
-                // clean fileName
-                fileName = fileName.replaceAll('"', '');
+        // A semicolon separates parameters only outside a quoted value.
+        const parameters = /(?:^|;)\s*([^;=\s]+)\s*=\s*(?:"((?:[^"\\]|\\.)*)"|([^;"]*))/g;
+        for (const [, name, quoted, plain] of contentDisposition.matchAll(parameters)) {
+            if (name.toLowerCase() === 'filename') {
+                const fileName = quoted === undefined ? plain.trim() : quoted.replace(/\\(.)/g, '$1');
+                return fileName || defaultFilename;
             }
         }
 
-        return fileName;
+        return defaultFilename;
     }
 
     getMimeTypeFromResponse(response, defaultMimeType = null) {
